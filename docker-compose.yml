@@ -1,0 +1,39 @@
+name: air-quality
+
+# Local development only: ports are open to this computer, not the network.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: air
+      POSTGRES_PASSWORD: air_local
+      POSTGRES_DB: air_quality
+      TZ: Asia/Phnom_Penh
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./shared/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - .:/project:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U air -d air_quality"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  n8n:
+    image: n8nio/n8n:2.49.9
+    environment:
+      GENERIC_TIMEZONE: Asia/Phnom_Penh
+      TZ: Asia/Phnom_Penh
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  n8n_data:
