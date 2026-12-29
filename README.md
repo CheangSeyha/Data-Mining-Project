@@ -1,6 +1,6 @@
 # Air Quality and Weather by City
 
-A scheduled data pipeline that collects hourly air quality and weather data for 8 cities, cleans it, and shows it on a dashboard.
+A scheduled data pipeline that collects hourly air quality and weather data for 10 cities, cleans it, and shows it on a dashboard.
 
 **Question:** When and where is the air unhealthy, and does weather matter?
 
@@ -39,6 +39,12 @@ You need Docker Desktop. Run these from this folder.
 
 Inside n8n, use host `db` and port `5432`.
 
+If your database was created before the city change (Bangkok replaced by Beijing, Shanghai and Guangzhou), run this once, then run **Load past data** in n8n:
+
+```bash
+docker compose exec db psql -U air -d air_quality -v ON_ERROR_STOP=1 -f /project/shared/replace.sql
+```
+
 Start again with an empty database (**deletes all local data, including n8n workflows**, so export yours first):
 
 ```bash
@@ -55,6 +61,7 @@ air-quality-project/
 ├── 2-silver/            # silver.sql
 ├── 3-gold/              # gold.sql
 ├── 4-dashboard/         # dashboard
+├── 5-llm-news/          # bonus: LLM turns news into data
 └── docs/                # report, slides, screenshots
 ```
 
@@ -66,6 +73,7 @@ air-quality-project/
 | 2 | `2-silver/` | Clean Bronze into Silver, save rejected rows | `sample/bronze.sql` |
 | 3 | `3-gold/` | Star schema and `mart` views | `sample/silver.sql` |
 | 4 | `4-dashboard/` | Charts and insights, optional prediction | `sample/mart.sql` |
+| 1 (bonus) | `5-llm-news/` | LLM reads news headlines and saves air quality events | News feeds |
 
 Everyone writes the report section and slides for their own part. Tell the team before changing anything in `shared/`.
 

@@ -1,0 +1,347 @@
+{
+  "name": "Air Quality Ingestion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4d0d72a2-d158-4b45-b6ca-9f216dc4ecbd",
+      "name": "Every hour"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "75b012e8-1c6a-4c31-845c-6b9c557aa434",
+              "name": "past_days",
+              "value": "1",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d7ddde8b-cf99-4397-813c-9fd64c75b986",
+      "name": "Set 1 day"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT city_id, city_name, latitude, longitude,\n       $1::int AS past_days\nFROM ref.cities\nORDER BY city_id;",
+        "options": {
+          "queryReplacement": "={{ $json.past_days }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        448,
+        0
+      ],
+      "id": "44e784ed-b6fd-4700-b846-8937d0342f94",
+      "name": "Get cities",
+      "credentials": {
+        "postgres": {
+          "id": "To635j4SdG7hFPNs",
+          "name": "Air Quality DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://air-quality-api.open-meteo.com/v1/air-quality?latitude={{ $('Get cities').item.json.latitude }}&longitude={{ $('Get cities').item.json.longitude }}&hourly=pm2_5,pm10&past_days={{ $('Get cities').item.json.past_days }}&forecast_days=1&timezone=Asia/Phnom_Penh",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "125e9cbe-08a6-45c3-9215-7ae3f260c799",
+      "name": "Get air quality",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $('Get cities').item.json.latitude }}&longitude={{ $('Get cities').item.json.longitude }}&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&past_days={{ $('Get cities').item.json.past_days }}&forecast_days=1&timezone=Asia/Phnom_Penh",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "body"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "73fb572a-8f45-49de-a3cf-48f317a79e9b",
+      "name": "Get weather",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO bronze.raw_api (city_id, source, payload)\nVALUES\n  ($1::int, 'air_quality', $2::jsonb),\n  ($1::int, 'weather',     $3::jsonb)\nRETURNING id, city_id, source, fetched_at;",
+        "options": {
+          "queryReplacement": "={{ [ $('Get cities').item.json.city_id, $('Get air quality').item.json.body, $('Get weather').item.json.body ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "6aad0ec9-2ff8-4aa5-b3e0-90146d81e11f",
+      "name": "Save to Bronze",
+      "credentials": {
+        "postgres": {
+          "id": "To635j4SdG7hFPNs",
+          "name": "Air Quality DB"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        240
+      ],
+      "id": "d0c1440c-ef53-46b8-abd9-3a379e3c61ae",
+      "name": "Load past data"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ec381d47-0955-4ab0-a413-88f6df840e41",
+              "name": "past_days",
+              "value": 92,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        176,
+        240
+      ],
+      "id": "1b922457-d0a3-416a-aa4b-be44645c1cae",
+      "name": "Set 92 days"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "BEGIN;\n\nCREATE TABLE IF NOT EXISTS silver.rejects (\n  source_id   BIGINT NOT NULL REFERENCES bronze.raw_api,\n  city_id     INT NOT NULL,\n  observed_at TIMESTAMP NOT NULL,\n  reason      TEXT NOT NULL,\n  PRIMARY KEY (source_id, observed_at, reason)\n);\n\n-- 1. Expand both sources, keep the newest fetch per city/hour, join them,\n--    drop forecast hours and flag bad rows.\nCREATE TEMP TABLE silver_stage ON COMMIT DROP AS\nWITH air_rows AS (\n  SELECT r.id AS source_id,\n         r.city_id,\n         r.fetched_at,\n         (t.ts)::timestamp AS observed_at,\n         NULLIF((r.payload -> 'hourly' -> 'pm2_5') ->> ((t.ord - 1)::int), '')::numeric AS pm2_5,\n         NULLIF((r.payload -> 'hourly' -> 'pm10')  ->> ((t.ord - 1)::int), '')::numeric AS pm10\n  FROM bronze.raw_api r\n  CROSS JOIN LATERAL jsonb_array_elements_text(r.payload -> 'hourly' -> 'time')\n       WITH ORDINALITY AS t(ts, ord)\n  WHERE r.source = 'air_quality'\n),\nair_latest AS (\n  SELECT DISTINCT ON (city_id, observed_at)\n         source_id, city_id, fetched_at, observed_at, pm2_5, pm10\n  FROM air_rows\n  ORDER BY city_id, observed_at, fetched_at DESC, source_id DESC\n),\nweather_rows AS (\n  SELECT r.id AS source_id,\n         r.city_id,\n         r.fetched_at,\n         (t.ts)::timestamp AS observed_at,\n         NULLIF((r.payload -> 'hourly' -> 'temperature_2m')       ->> ((t.ord - 1)::int), '')::numeric AS temperature,\n         NULLIF((r.payload -> 'hourly' -> 'relative_humidity_2m') ->> ((t.ord - 1)::int), '')::numeric AS humidity,\n         NULLIF((r.payload -> 'hourly' -> 'wind_speed_10m')       ->> ((t.ord - 1)::int), '')::numeric AS wind_speed,\n         NULLIF((r.payload -> 'hourly' -> 'precipitation')        ->> ((t.ord - 1)::int), '')::numeric AS precipitation\n  FROM bronze.raw_api r\n  CROSS JOIN LATERAL jsonb_array_elements_text(r.payload -> 'hourly' -> 'time')\n       WITH ORDINALITY AS t(ts, ord)\n  WHERE r.source = 'weather'\n),\nweather_latest AS (\n  SELECT DISTINCT ON (city_id, observed_at)\n         source_id, city_id, fetched_at, observed_at,\n         temperature, humidity, wind_speed, precipitation\n  FROM weather_rows\n  ORDER BY city_id, observed_at, fetched_at DESC, source_id DESC\n),\njoined AS (\n  SELECT COALESCE(a.city_id, w.city_id)         AS city_id,\n         COALESCE(a.observed_at, w.observed_at) AS observed_at,\n         a.source_id                            AS air_source_id,\n         w.source_id                            AS weather_source_id,\n         a.pm2_5,\n         a.pm10,\n         w.temperature,\n         w.humidity,\n         w.wind_speed,\n         w.precipitation\n  FROM air_latest a\n  FULL OUTER JOIN weather_latest w\n    ON w.city_id = a.city_id\n   AND w.observed_at = a.observed_at\n  WHERE (a.observed_at IS NULL OR a.observed_at <= (a.fetched_at AT TIME ZONE 'Asia/Phnom_Penh'))\n    AND (w.observed_at IS NULL OR w.observed_at <= (w.fetched_at AT TIME ZONE 'Asia/Phnom_Penh'))\n)\nSELECT j.*,\n       ARRAY_REMOVE(ARRAY[\n         CASE WHEN j.air_source_id IS NULL THEN 'missing_air_quality' END,\n         CASE WHEN j.air_source_id IS NOT NULL AND j.pm2_5 IS NULL THEN 'missing_pm2_5' END,\n         CASE WHEN j.pm2_5 < 0 THEN 'negative_pm2_5' END,\n         CASE WHEN j.pm10 < 0 THEN 'negative_pm10' END,\n         CASE WHEN j.humidity < 0 OR j.humidity > 100 THEN 'invalid_humidity' END,\n         CASE WHEN j.wind_speed < 0 THEN 'negative_wind_speed' END,\n         CASE WHEN j.precipitation < 0 THEN 'negative_precipitation' END\n       ], NULL) AS reasons\nFROM joined j;\n\n-- 2. Rebuild rejects from the current Bronze state.\nDELETE FROM silver.rejects;\n\nINSERT INTO silver.rejects (source_id, city_id, observed_at, reason)\nSELECT COALESCE(f.air_source_id, f.weather_source_id),\n       f.city_id,\n       f.observed_at,\n       reason\nFROM silver_stage f\nCROSS JOIN LATERAL unnest(f.reasons) AS reason\nWHERE cardinality(f.reasons) > 0\nON CONFLICT (source_id, observed_at, reason) DO NOTHING;\n\n-- 3. A rejected hour must not linger in Silver from an earlier run.\nDELETE FROM silver.air_weather_hourly s\nUSING silver_stage f\nWHERE cardinality(f.reasons) > 0\n  AND s.city_id = f.city_id\n  AND s.observed_at = f.observed_at;\n\n-- 4. Upsert good rows (idempotent).\nINSERT INTO silver.air_weather_hourly\n  (city_id, observed_at, pm2_5, pm10, temperature, humidity, wind_speed, precipitation)\nSELECT f.city_id,\n       f.observed_at,\n       ROUND(f.pm2_5, 2),\n       ROUND(f.pm10, 2),\n       ROUND(f.temperature, 2),\n       ROUND(f.humidity, 2),\n       ROUND(f.wind_speed, 2),\n       ROUND(f.precipitation, 2)\nFROM silver_stage f\nWHERE cardinality(f.reasons) = 0\nON CONFLICT (city_id, observed_at) DO UPDATE\nSET pm2_5         = EXCLUDED.pm2_5,\n    pm10          = EXCLUDED.pm10,\n    temperature   = EXCLUDED.temperature,\n    humidity      = EXCLUDED.humidity,\n    wind_speed    = EXCLUDED.wind_speed,\n    precipitation = EXCLUDED.precipitation;\n\nCOMMIT;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "fa421445-1838-4114-97bc-7d2113a93d39",
+      "name": "Run Silver",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "To635j4SdG7hFPNs",
+          "name": "Air Quality DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "BEGIN;\n\n-- 1. Dimensions: gold.dim_city, gold.dim_date, gold.dim_time\n\nCREATE TABLE IF NOT EXISTS gold.dim_city (\n  city_key  INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,\n  city_id   INT NOT NULL UNIQUE,\n  city_name TEXT NOT NULL UNIQUE,\n  country   TEXT NOT NULL,\n  latitude  NUMERIC(8,4) NOT NULL,\n  longitude NUMERIC(8,4) NOT NULL\n);\n\nINSERT INTO gold.dim_city (city_id, city_name, country, latitude, longitude)\nSELECT city_id, city_name, country, latitude, longitude\nFROM ref.cities\nORDER BY city_id\nON CONFLICT (city_id) DO UPDATE SET\n  city_name = EXCLUDED.city_name,\n  country   = EXCLUDED.country,\n  latitude  = EXCLUDED.latitude,\n  longitude = EXCLUDED.longitude;\n\nCREATE TABLE IF NOT EXISTS gold.dim_date (\n  date_key    INT PRIMARY KEY,\n  full_date   DATE NOT NULL UNIQUE,\n  year        INT NOT NULL,\n  quarter     INT NOT NULL,\n  month       INT NOT NULL,\n  month_name  TEXT NOT NULL,\n  day         INT NOT NULL,\n  day_of_week INT NOT NULL,\n  day_name    TEXT NOT NULL,\n  is_weekend  BOOLEAN NOT NULL,\n  season      TEXT NOT NULL\n);\n\nCREATE TABLE IF NOT EXISTS gold.dim_time (\n  time_key     INT PRIMARY KEY,\n  hour         INT NOT NULL UNIQUE CHECK (hour BETWEEN 0 AND 23),\n  hour_label   TEXT NOT NULL,\n  time_of_day  TEXT NOT NULL,\n  is_rush_hour BOOLEAN NOT NULL\n);\n\nINSERT INTO gold.dim_time (time_key, hour, hour_label, time_of_day, is_rush_hour)\nSELECT\n  h AS time_key,\n  h AS hour,\n  LPAD(h::TEXT, 2, '0') || ':00' AS hour_label,\n  CASE\n    WHEN h BETWEEN 0 AND 5 THEN 'Night'\n    WHEN h BETWEEN 6 AND 11 THEN 'Morning'\n    WHEN h BETWEEN 12 AND 17 THEN 'Afternoon'\n    ELSE 'Evening'\n  END AS time_of_day,\n  h IN (7, 8, 9, 17, 18, 19) AS is_rush_hour\nFROM generate_series(0, 23) AS h\nON CONFLICT (time_key) DO UPDATE SET\n  hour         = EXCLUDED.hour,\n  hour_label   = EXCLUDED.hour_label,\n  time_of_day  = EXCLUDED.time_of_day,\n  is_rush_hour = EXCLUDED.is_rush_hour;\n\n-- 2. Fact table: gold.fact_air_weather (one row per city per hour)\n\nCREATE TABLE IF NOT EXISTS gold.fact_air_weather (\n  city_key      INT NOT NULL REFERENCES gold.dim_city (city_key),\n  date_key      INT NOT NULL REFERENCES gold.dim_date (date_key),\n  time_key      INT NOT NULL REFERENCES gold.dim_time (time_key),\n  pm2_5         NUMERIC(8,2) NOT NULL,\n  pm10          NUMERIC(8,2),\n  temperature   NUMERIC(5,2),\n  humidity      NUMERIC(5,2),\n  wind_speed    NUMERIC(6,2),\n  precipitation NUMERIC(7,2),\n  is_unhealthy  BOOLEAN NOT NULL,\n  PRIMARY KEY (city_key, date_key, time_key)\n);\n\nCREATE INDEX IF NOT EXISTS idx_fact_air_weather_date_key\n  ON gold.fact_air_weather (date_key);\n\nCREATE INDEX IF NOT EXISTS idx_fact_air_weather_time_key\n  ON gold.fact_air_weather (time_key);\n\n-- Refresh fact and date dimension cleanly so reloads leave no stale rows\nTRUNCATE TABLE gold.fact_air_weather;\n\nDELETE FROM gold.dim_date d\nWHERE NOT EXISTS (\n  SELECT 1\n  FROM silver.air_weather_hourly s\n  WHERE s.observed_at::DATE = d.full_date\n);\n\nINSERT INTO gold.dim_date (\n  date_key,\n  full_date,\n  year,\n  quarter,\n  month,\n  month_name,\n  day,\n  day_of_week,\n  day_name,\n  is_weekend,\n  season\n)\nSELECT DISTINCT\n  TO_CHAR(s.observed_at::DATE, 'YYYYMMDD')::INT AS date_key,\n  s.observed_at::DATE                           AS full_date,\n  EXTRACT(YEAR FROM s.observed_at)::INT         AS year,\n  EXTRACT(QUARTER FROM s.observed_at)::INT      AS quarter,\n  EXTRACT(MONTH FROM s.observed_at)::INT        AS month,\n  TRIM(TO_CHAR(s.observed_at, 'Month'))         AS month_name,\n  EXTRACT(DAY FROM s.observed_at)::INT          AS day,\n  EXTRACT(ISODOW FROM s.observed_at)::INT       AS day_of_week,\n  TRIM(TO_CHAR(s.observed_at, 'Day'))           AS day_name,\n  EXTRACT(ISODOW FROM s.observed_at) IN (6, 7)  AS is_weekend,\n  CASE\n    WHEN EXTRACT(MONTH FROM s.observed_at)::INT IN (11, 12, 1, 2, 3, 4) THEN 'Dry'\n    ELSE 'Wet'\n  END                                           AS season\nFROM silver.air_weather_hourly s\nON CONFLICT (date_key) DO UPDATE SET\n  full_date   = EXCLUDED.full_date,\n  year        = EXCLUDED.year,\n  quarter     = EXCLUDED.quarter,\n  month       = EXCLUDED.month,\n  month_name  = EXCLUDED.month_name,\n  day         = EXCLUDED.day,\n  day_of_week = EXCLUDED.day_of_week,\n  day_name    = EXCLUDED.day_name,\n  is_weekend  = EXCLUDED.is_weekend,\n  season      = EXCLUDED.season;\n\nINSERT INTO gold.fact_air_weather (\n  city_key,\n  date_key,\n  time_key,\n  pm2_5,\n  pm10,\n  temperature,\n  humidity,\n  wind_speed,\n  precipitation,\n  is_unhealthy\n)\nSELECT\n  c.city_key,\n  d.date_key,\n  t.time_key,\n  s.pm2_5,\n  s.pm10,\n  s.temperature,\n  s.humidity,\n  s.wind_speed,\n  s.precipitation,\n  (s.pm2_5 > 35) AS is_unhealthy\nFROM silver.air_weather_hourly s\nJOIN gold.dim_city c\n  ON c.city_id = s.city_id\nJOIN gold.dim_date d\n  ON d.full_date = s.observed_at::DATE\nJOIN gold.dim_time t\n  ON t.hour = EXTRACT(HOUR FROM s.observed_at)::INT;\n\n-- 3. Mart views (columns match shared/schema.sql)\n\nDROP VIEW IF EXISTS mart.v_hourly_city, mart.v_daily_city;\n\nCREATE VIEW mart.v_hourly_city AS\nSELECT\n  c.city_name,\n  d.full_date,\n  t.hour,\n  f.pm2_5,\n  f.pm10,\n  f.temperature,\n  f.humidity,\n  f.wind_speed,\n  f.precipitation\nFROM gold.fact_air_weather f\nJOIN gold.dim_city c\n  ON c.city_key = f.city_key\nJOIN gold.dim_date d\n  ON d.date_key = f.date_key\nJOIN gold.dim_time t\n  ON t.time_key = f.time_key;\n\nCREATE VIEW mart.v_daily_city AS\nSELECT\n  c.city_name,\n  d.full_date,\n  ROUND(AVG(f.pm2_5), 2)                        AS avg_pm2_5,\n  MAX(f.pm2_5)                                  AS max_pm2_5,\n  COUNT(*) FILTER (WHERE f.is_unhealthy)::INT   AS unhealthy_hours,\n  ROUND(AVG(f.temperature), 2)                  AS avg_temperature,\n  ROUND(AVG(f.humidity), 2)                     AS avg_humidity,\n  ROUND(AVG(f.wind_speed), 2)                   AS avg_wind_speed,\n  ROUND(SUM(f.precipitation), 2)                AS total_rain\nFROM gold.fact_air_weather f\nJOIN gold.dim_city c\n  ON c.city_key = f.city_key\nJOIN gold.dim_date d\n  ON d.date_key = f.date_key\nGROUP BY c.city_name, d.full_date;\n\n-- 4. Validation check: fact and Silver row counts match\n\nDO $$\nDECLARE\n  v_silver_count BIGINT;\n  v_fact_count   BIGINT;\n  v_hourly_count BIGINT;\nBEGIN\n  SELECT COUNT(*) INTO v_silver_count FROM silver.air_weather_hourly;\n  SELECT COUNT(*) INTO v_fact_count FROM gold.fact_air_weather;\n  SELECT COUNT(*) INTO v_hourly_count FROM mart.v_hourly_city;\n\n  IF v_fact_count <> v_silver_count THEN\n    RAISE EXCEPTION 'Row count mismatch: gold.fact_air_weather (%) != silver.air_weather_hourly (%)',\n      v_fact_count, v_silver_count;\n  END IF;\n\n  IF v_hourly_count <> v_fact_count THEN\n    RAISE EXCEPTION 'Row count mismatch: mart.v_hourly_city (%) != gold.fact_air_weather (%)',\n      v_hourly_count, v_fact_count;\n  END IF;\n\n  RAISE NOTICE 'Gold build verified: silver=% fact=% mart.v_hourly_city=%',\n    v_silver_count, v_fact_count, v_hourly_count;\nEND $$;\n\nCOMMIT;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "25fa170a-7ca4-41a0-b1a5-6da8f39aec73",
+      "name": "Run Gold",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "To635j4SdG7hFPNs",
+          "name": "Air Quality DB"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Set 1 day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set 1 day": {
+      "main": [
+        [
+          {
+            "node": "Get cities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get cities": {
+      "main": [
+        [
+          {
+            "node": "Get air quality",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get air quality": {
+      "main": [
+        [
+          {
+            "node": "Get weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get weather": {
+      "main": [
+        [
+          {
+            "node": "Save to Bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load past data": {
+      "main": [
+        [
+          {
+            "node": "Set 92 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set 92 days": {
+      "main": [
+        [
+          {
+            "node": "Get cities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Bronze": {
+      "main": [
+        [
+          {
+            "node": "Run Silver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Silver": {
+      "main": [
+        [
+          {
+            "node": "Run Gold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "191bdde9-b572-42b1-9c19-ccec28e1db2d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "343538706129f0b27eadcb93379135f4aa02b3a6055c880621737d3fa1acd1da"
+  },
+  "nodeGroups": [],
+  "id": "V3ZiFcOLoBih9Lx2",
+  "tags": []
+}

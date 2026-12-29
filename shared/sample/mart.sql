@@ -1,4 +1,4 @@
--- Sample for Person 4: FAKE data, 8 cities, 14 days.
+-- Sample for Person 4: FAKE data, 10 cities, 14 days.
 -- Creates the two mart views, so the dashboard needs no change later.
 -- WARNING: replaces the real mart views. Use it only in your own local database.
 

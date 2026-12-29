@@ -22,9 +22,11 @@ INSERT INTO ref.cities VALUES
   (3, 'Battambang',       'Cambodia', 13.0957, 103.2022),
   (4, 'Sihanoukville',    'Cambodia', 10.6253, 103.5234),
   (5, 'Kampong Cham',     'Cambodia', 11.9934, 105.4635),
-  (6, 'Bangkok',          'Thailand', 13.7563, 100.5018),
   (7, 'Ho Chi Minh City', 'Vietnam',  10.8231, 106.6297),
-  (8, 'Vientiane',        'Laos',     17.9757, 102.6331);
+  (8, 'Vientiane',        'Laos',     17.9757, 102.6331),
+  (9, 'Beijing',          'China',    39.9042, 116.4074),
+  (10, 'Shanghai',        'China',    31.2304, 121.4737),
+  (11, 'Guangzhou',       'China',    23.1291, 113.2644);
 
 -- Person 1 fills this: one row = one API reply for one city
 CREATE TABLE bronze.raw_api (
